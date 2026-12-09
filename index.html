@@ -263,6 +263,12 @@
 
   canvas#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 
+  /* ===== "Энд дар" дэлгэц: браузер дууг хориглосон үед нэвтрэх дэлгэцийн өмнө гарна ===== */
+  #tapStart { position: fixed; inset: 0; z-index: 20; border: 0; cursor: pointer; display: grid; place-items: center;
+              background: rgba(40,20,80,.72); padding: 0; }
+  #tapStart span { font-size: min(28vw, 28vh); line-height: 1; animation: tapPulse 1.1s ease-in-out infinite; }
+  @keyframes tapPulse { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(6%) scale(.88); } }
+
   /* ===== Алга ташилт: зөв хийх бүрд гарууд гарч ирээд алга ташина ===== */
   .clap { position: fixed; z-index: 11; pointer-events: none; line-height: 1; transform: translate(-50%, -50%);
           animation: clapIn 1.9s ease-out forwards; }
@@ -1388,6 +1394,17 @@ let voice = null, voiceSeq = 0, sayIntro = false, voiceDone = Promise.resolve();
 const VOICE_ENABLED = false;
 // Унтраалттай үед ч тоглох бичлэгүүд: нэвтрэх дэлгэц дээр "Өөрийнхөө зургийг сонгоорой!"
 const VOICE_ALWAYS = ["pick_player"];
+// Хуудсыг бүтэн бүрхсэн том 👆 товч (бичиггүй). Дарахад алга болж, fn() дуудагдана.
+function tapToStart(fn) {
+  if ($("tapStart")) return;
+  const el = document.createElement("button");
+  el.id = "tapStart";
+  el.type = "button";
+  el.setAttribute("aria-label", "Эхлэх");
+  el.innerHTML = `<span>👆</span>`;
+  el.onclick = () => { el.remove(); fn(); };
+  document.body.appendChild(el);
+}
 // Анхны товшилтоор WebAudio-г сэрээнэ (хориглогдсон байвал)
 addEventListener("pointerdown", () => { if (ac && ac.state === "suspended") ac.resume(); }, { capture: true });
 function say(...names) {
@@ -1403,9 +1420,10 @@ function say(...names) {
       voice.play().catch(err => {
         // Браузер хүн дарахаас өмнө дуу тоглуулахыг хориглодог (Teams, Chrome, Safari).
         // Хориглогдвол хүүхэд дэлгэц дээр анх дарах мөчид дахин тоглуулна.
+        // Хориглогдвол бичиггүй "энд дар" дэлгэц гаргаад, хүүхэд дармагц хоолойг бүтэн тоглуулна.
         if (err && err.name === "NotAllowedError") {
           const rest = names.slice(i);
-          addEventListener("pointerdown", () => { if (seq === voiceSeq) say(...rest); }, { once: true, capture: true });
+          tapToStart(() => { if (seq === voiceSeq) say(...rest); });
           return done();
         }
         playNext(i + 1);

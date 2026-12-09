@@ -1388,6 +1388,8 @@ let voice = null, voiceSeq = 0, sayIntro = false, voiceDone = Promise.resolve();
 const VOICE_ENABLED = false;
 // Унтраалттай үед ч тоглох бичлэгүүд: нэвтрэх дэлгэц дээр "Өөрийнхөө зургийг сонгоорой!"
 const VOICE_ALWAYS = ["pick_player"];
+// Анхны товшилтоор WebAudio-г сэрээнэ (хориглогдсон байвал)
+addEventListener("pointerdown", () => { if (ac && ac.state === "suspended") ac.resume(); }, { capture: true });
 function say(...names) {
   const seq = ++voiceSeq;
   if (voice) { voice.pause(); voice = null; }
@@ -1398,7 +1400,16 @@ function say(...names) {
       if (seq !== voiceSeq || i >= names.length) return done();
       voice = new Audio("sounds/" + names[i] + ".mp3");
       voice.onended = voice.onerror = () => playNext(i + 1);
-      voice.play().catch(() => playNext(i + 1));
+      voice.play().catch(err => {
+        // Браузер хүн дарахаас өмнө дуу тоглуулахыг хориглодог (Teams, Chrome, Safari).
+        // Хориглогдвол хүүхэд дэлгэц дээр анх дарах мөчид дахин тоглуулна.
+        if (err && err.name === "NotAllowedError") {
+          const rest = names.slice(i);
+          addEventListener("pointerdown", () => { if (seq === voiceSeq) say(...rest); }, { once: true, capture: true });
+          return done();
+        }
+        playNext(i + 1);
+      });
     };
     playNext(0);
     setTimeout(done, 10000);   // ямар нэг шалтгаанаар гацвал
